@@ -1,0 +1,395 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAFinity | Security Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            color: #f8fafc;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin: 0;
+        }
+
+        a {
+            color: #38bdf8;
+            text-decoration: none;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .card, .panel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 22px;
+        }
+
+        .card p {
+            color: #94a3b8;
+            margin: 0 0 12px;
+        }
+
+        .card h2 {
+            margin: 0;
+            font-size: 30px;
+        }
+
+        .malicious {
+            color: #f87171;
+        }
+
+        .valid {
+            color: #4ade80;
+        }
+
+        .panels {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .panel h3 {
+            margin-top: 0;
+        }
+
+        .bar-row {
+            margin: 18px 0;
+        }
+
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 7px;
+            font-size: 14px;
+        }
+
+        .bar-track {
+            width: 100%;
+            height: 10px;
+            background: #334155;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: #38bdf8;
+            border-radius: 10px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        th, td {
+            padding: 13px;
+            border-bottom: 1px solid #334155;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            color: #94a3b8;
+        }
+
+        .status-malicious {
+            color: #f87171;
+            font-weight: bold;
+        }
+
+        .status-valid {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        .muted {
+            color: #94a3b8;
+        }
+
+        #message {
+            color: #fbbf24;
+            margin: 15px 0;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <div>
+            <h1>WAFinity Security Dashboard</h1>
+            <p class="subtitle">Live overview of detected web requests</p>
+        </div>
+        <a href="/home">Back to Request Checker</a>
+    </header>
+
+    <p id="message">Loading dashboard data...</p>
+
+    <section class="cards">
+        <div class="card">
+            <p>Total Requests</p>
+            <h2 id="totalRequests">—</h2>
+        </div>
+
+        <div class="card">
+            <p>Malicious Requests</p>
+            <h2 class="malicious" id="maliciousRequests">—</h2>
+        </div>
+
+        <div class="card">
+            <p>Valid Requests</p>
+            <h2 class="valid" id="validRequests">—</h2>
+        </div>
+    </section>
+
+    <section class="panels">
+        <div class="panel">
+            <h3>Attack Categories</h3>
+            <div id="categoryChart" class="muted">No attack data available.</div>
+        </div>
+
+        <div class="panel">
+            <h3>Severity Distribution</h3>
+            <div id="severityChart" class="muted">No severity data available.</div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h3>Recent Security Events</h3>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Timestamp</th>
+                        <th>Status</th>
+                        <th>Method</th>
+                        <th>Category</th>
+                        <th>Severity</th>
+                        <th>Rule ID</th>
+                    </tr>
+                </thead>
+                <tbody id="eventsTable">
+                    <tr>
+                        <td colspan="7">Loading events...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<script>
+    function createBar(container, label, count, maximum) {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+
+        const heading = document.createElement("div");
+        heading.className = "bar-label";
+
+        const name = document.createElement("span");
+        name.textContent = label;
+
+        const value = document.createElement("span");
+        value.textContent = count;
+
+        heading.append(name, value);
+
+        const track = document.createElement("div");
+        track.className = "bar-track";
+
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = maximum > 0
+            ? `${(count / maximum) * 100}%`
+            : "0%";
+
+        track.appendChild(fill);
+        row.append(heading, track);
+        container.appendChild(row);
+    }
+
+    function addCell(row, value, className = "") {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "—";
+        if (className) {
+            cell.className = className;
+        }
+        row.appendChild(cell);
+    }
+
+    async function loadDashboard() {
+        const message = document.getElementById("message");
+
+        try {
+            const response = await fetch("/api/dashboard-stats");
+
+            if (!response.ok) {
+                throw new Error("Could not retrieve dashboard data.");
+            }
+
+            const data = await response.json();
+
+            document.getElementById("totalRequests").textContent =
+                data.total_requests;
+
+            document.getElementById("maliciousRequests").textContent =
+                data.malicious_requests;
+
+            document.getElementById("validRequests").textContent =
+                data.valid_requests;
+
+            const categoryContainer =
+                document.getElementById("categoryChart");
+
+            categoryContainer.replaceChildren();
+
+            const maxCategory = Math.max(
+                0,
+                ...data.attack_categories.map(item => item.count)
+            );
+
+            if (data.attack_categories.length === 0) {
+                categoryContainer.textContent = "No attack categories recorded.";
+            } else {
+                data.attack_categories.forEach(item => {
+                    createBar(
+                        categoryContainer,
+                        item.category,
+                        item.count,
+                        maxCategory
+                    );
+                });
+            }
+
+            const severityContainer =
+                document.getElementById("severityChart");
+
+            severityContainer.replaceChildren();
+
+            const maxSeverity = Math.max(
+                0,
+                ...data.severity_distribution.map(item => item.count)
+            );
+
+            if (data.severity_distribution.length === 0) {
+                severityContainer.textContent = "No severity data recorded.";
+            } else {
+                data.severity_distribution.forEach(item => {
+                    createBar(
+                        severityContainer,
+                        item.severity,
+                        item.count,
+                        maxSeverity
+                    );
+                });
+            }
+
+            const table = document.getElementById("eventsTable");
+            table.replaceChildren();
+
+            if (data.recent_events.length === 0) {
+                const row = document.createElement("tr");
+                addCell(row, "No security events recorded.");
+                row.firstChild.colSpan = 7;
+                table.appendChild(row);
+            } else {
+                data.recent_events.forEach(event => {
+                    const row = document.createElement("tr");
+
+                    addCell(row, event.id);
+
+                    const date = event.timestamp
+                        ? new Date(event.timestamp).toLocaleString()
+                        : "—";
+
+                    addCell(row, date);
+
+                    addCell(
+                        row,
+                        event.status,
+                        event.status === "malicious"
+                            ? "status-malicious"
+                            : "status-valid"
+                    );
+
+                    addCell(row, event.detection_method);
+                    addCell(row, event.category);
+                    addCell(row, event.severity);
+                    addCell(row, event.rule_id);
+
+                    table.appendChild(row);
+                });
+            }
+
+            message.textContent = "Dashboard data loaded successfully.";
+            message.className = "valid";
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.className = "malicious";
+        }loadDashboard();
+    }
+
+    loadDashboard();
+
+// Refresh dashboard every 5 seconds
+setInterval(loadDashboard, 5000);
+</script>
+</body>
+</html>
